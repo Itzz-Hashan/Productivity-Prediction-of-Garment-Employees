@@ -62,6 +62,7 @@ pip install -r requirements.txt
 ## Run
 
 ```powershell
+python -m src.data_loader                         # clean the data (Milestone 2)
 python -m src.main --config config.yaml --quick   # fast check (small settings)
 python -m src.main --config config.yaml           # full run
 streamlit run app.py                              # demo app
@@ -71,7 +72,7 @@ pytest -q                                         # tests
 ## Progress
 
 - [x] Milestone 1: setup (folders, config, requirements, README)
-- [ ] Milestone 2: data loading and cleaning
+- [x] Milestone 2: data loading and cleaning
 - [ ] Milestone 3: ML model (E1)
 - [ ] Milestone 4: synthetic orders and lines
 - [ ] Milestone 5: efficiency table, scenarios, simulator, tests
