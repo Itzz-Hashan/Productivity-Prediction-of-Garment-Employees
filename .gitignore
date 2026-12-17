@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Virtual environment (each computer makes its own)
+.venv/
+venv/
+
+# Editor / OS
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Big run outputs (they can be made again with: python -m src.main)
+results/runs/*
+!results/runs/.gitkeep

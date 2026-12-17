@@ -1,0 +1,62 @@
+# All settings and random seeds for the project live here (guide Section 17).
+# Change a value here, not in the code, so every run can be repeated exactly.
+
+seed_master: 42
+
+data:
+  raw_path: data/raw/garments_worker_productivity.csv
+  target_clip: [0.0, 1.2]          # clip actual_productivity to this range for training
+
+instance:                          # the synthetic order book and lines (M3)
+  n_orders: 40
+  n_lines: 12
+  n_styles: 15
+  horizon_days: 12
+  load_factor: 1.05                # total work / normal capacity (slightly overloaded)
+  expected_eff_for_calibration: 0.70
+  complexity_probs: [0.4, 0.4, 0.2]
+  skill_levels: [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3]
+  due_day_range: [4, 14]
+  priority_probs: [0.5, 0.3, 0.2]  # probability of priority 1, 2, 3
+  fabric_late_prob: 0.3
+  fabric_ready_range: [1, 5]
+  seed: 7
+
+costs:
+  ot_cost_per_worker_hour: 1.5     # base wage = 1.0, overtime paid at 1.5x
+  changeover_cost: 30              # cost of one style change on a line
+
+simulation:
+  shift_minutes: 480
+  ot_max_hours: 2.0
+  ot_step: 0.5                     # overtime levels: 0, 0.5, 1, 1.5, 2
+  learning_curve: [0.60, 0.80, 0.90]   # efficiency on day 1, 2, 3 of a new style
+  eff_clip: [0.2, 1.2]
+  dmax_factor: 3                   # simulate up to 3 x horizon_days
+
+uncertainty:                       # Monte Carlo scenarios (M5)
+  abs_max: 0.10                    # up to 10% of workers absent per day
+  day_shock_std: 0.0               # optional factory-wide bad day
+  S_search: 30                     # scenarios used during the GA search
+  S_test: 500                      # NEW scenarios for the final test
+  seed_search: 101
+  seed_test: 202
+
+ml:
+  models: [linear, random_forest, xgboost]
+  cv_folds: 5
+  group_by_date: true              # GroupKFold by date, so a day does not leak between folds
+  search_iters: 30
+  seed: 11
+
+ga:                                # NSGA-II settings (M8)
+  pop_size: 100
+  n_gen: 200
+  crossover_prob: 0.9
+  crossover_eta: 15
+  mutation_eta: 20
+  n_obj: 2
+  seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+
+experiments:
+  run: [E1, E2, E3, E4, E5, E6]
