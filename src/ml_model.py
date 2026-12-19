@@ -23,6 +23,8 @@ from sklearn.model_selection import GroupKFold, cross_val_predict
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import RandomizedSearchCV
 from scipy.stats import randint, uniform
+import numpy as np
+from sklearn.model_selection import GroupKFold, cross_val_predict
 import pandas as pd
 
 # The inputs (features) the model can use. We only use things
@@ -137,3 +139,14 @@ def tune_xgboost(X, y, groups, features=FEATURES, n_iter=30):
     print("Best RMSE:", -search.best_score_)
     print("Best settings:", search.best_params_)
     return search
+
+
+
+
+
+def get_residuals(model, X, y, groups, n_splits=5):
+    """Out-of-fold residuals: real - predicted."""
+    cv = GroupKFold(n_splits=n_splits)
+    y_pred = cross_val_predict(model, X, y, groups=groups, cv=cv)
+    residuals = np.asarray(y) - y_pred
+    return residuals, y_pred
