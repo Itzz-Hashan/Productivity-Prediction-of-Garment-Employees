@@ -65,3 +65,32 @@ def run_nsga2(problem, cfg, seed, X0=None):
     res = minimize(problem, algorithm, ("n_gen", g["n_gen"]),
                    seed=seed, callback=hist, verbose=False)
     return res, hist
+
+
+
+
+
+class SingleObjectiveProblem(PlanningProblem):
+    """Same problem, but only f1 (tardiness) is minimised."""
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.n_obj = 1
+
+    def _evaluate(self, x, out, *args, **kwargs):
+        plan = decode(x, self.eligible, self.ot_max, self.ot_step)
+        out["F"] = evaluate_fast(plan, self.inst, self.eff_table, self.scen)[0]
+
+
+def run_ga_single(problem, cfg, seed, X0=None):
+    """Single-objective GA with the same settings and budget as NSGA-II."""
+    from pymoo.algorithms.soo.nonconvex.ga import GA
+    g = cfg["ga"]
+    algorithm = GA(
+        pop_size=g["pop_size"],
+        sampling=FloatRandomSampling() if X0 is None else X0,
+        crossover=SBX(prob=g["crossover_prob"], eta=g["crossover_eta"]),
+        mutation=PM(eta=g["mutation_eta"]),
+        eliminate_duplicates=True,
+    )
+    return minimize(problem, algorithm, ("n_gen", g["n_gen"]), seed=seed, verbose=False)
