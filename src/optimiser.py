@@ -10,3 +10,58 @@ Output: the Pareto set (best plans X), Pareto front (their scores F), and histor
 
 Status: empty for now. We write the code in Milestone 6.
 """
+
+
+import numpy as np
+from pymoo.core.problem import ElementwiseProblem
+from pymoo.core.callback import Callback
+from pymoo.algorithms.moo.nsga2 import NSGA2
+from pymoo.operators.sampling.rnd import FloatRandomSampling
+from pymoo.operators.crossover.sbx import SBX
+from pymoo.operators.mutation.pm import PM
+from pymoo.optimize import minimize
+
+from src.encoding import decode
+from src.simulator import evaluate_fast
+
+
+class PlanningProblem(ElementwiseProblem):
+    """The planning problem for pymoo: 92 numbers in, 2 objectives out."""
+
+    def __init__(self, inst, eff_table, scen, eligible, ot_max, ot_step):
+        N, L = len(eligible), len(inst["workers"])
+        super().__init__(n_var=2 * N + L, n_obj=2, xl=0.0, xu=1.0)
+        self.inst, self.eff_table, self.scen = inst, eff_table, scen
+        self.eligible, self.ot_max, self.ot_step = eligible, ot_max, ot_step
+
+    def _evaluate(self, x, out, *args, **kwargs):
+        plan = decode(x, self.eligible, self.ot_max, self.ot_step)
+        out["F"] = evaluate_fast(plan, self.inst, self.eff_table, self.scen)
+
+
+class History(Callback):
+    """Save the front of every generation (for the convergence plot)."""
+
+    def __init__(self):
+        super().__init__()
+        self.fronts = []
+
+    def notify(self, algorithm):
+        self.fronts.append(algorithm.opt.get("F").copy())
+
+
+def run_nsga2(problem, cfg, seed, X0=None):
+    """Run NSGA-II once (guide 13.2). X0: optional starting plans."""
+    g = cfg["ga"]
+    sampling = FloatRandomSampling() if X0 is None else X0
+    algorithm = NSGA2(
+        pop_size=g["pop_size"],
+        sampling=sampling,
+        crossover=SBX(prob=g["crossover_prob"], eta=g["crossover_eta"]),
+        mutation=PM(eta=g["mutation_eta"]),        # prob = 1 / n_var by default
+        eliminate_duplicates=True,
+    )
+    hist = History()
+    res = minimize(problem, algorithm, ("n_gen", g["n_gen"]),
+                   seed=seed, callback=hist, verbose=False)
+    return res, hist
