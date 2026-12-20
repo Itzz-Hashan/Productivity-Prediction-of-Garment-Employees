@@ -2,8 +2,8 @@ import numpy as np
 import pandas as pd
 import joblib
 
-def load_mc_inputs(model_path="../models/xgb_model.joblib",
-                   residuals_path="../data/processed/residuals.npy"):
+def load_mc_inputs(model_path="../models/productivity_model.joblib",
+                   residuals_path="../models/residuals.npy"):
     """Load the saved model and the saved residuals."""
     model = joblib.load(model_path)
     residuals = np.load(residuals_path)
