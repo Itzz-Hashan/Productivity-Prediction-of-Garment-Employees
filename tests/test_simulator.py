@@ -1,7 +1,4 @@
-"""Tests for the simulator: a small hand-calculated case, overtime, fabric ready day, same style, numba = reference.
-
-Status: empty for now."""
-"""Tests for the schedule simulator (guide Section 19)."""
+"""Tests for the simulator: a small hand-calculated case, overtime, fabric ready day, same style, numba = reference."""
 import numpy as np
 
 from src.encoding import Plan
