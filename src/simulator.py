@@ -32,11 +32,14 @@ def make_instance(lines, orders, cfg):
     }
 
 
-def simulate_reference(plan, inst, eff_table, noise, present):
-    """Run one plan in ONE scenario. noise, present: [L, D_max]."""
+
+def simulate_reference(plan, inst, eff_table, noise, present, records=None):   # NEW: records
+    """Run one plan in ONE scenario. noise, present: [L, D_max].
+    If records is a list, (line, order, start, end) is added for each order (for the Gantt chart)."""
     L, D_max = noise.shape
     N = len(inst["qty"])
     finish = np.zeros(N)
+    start = np.zeros(N)                                   # NEW: start time of each order
     ot_cost, n_changeovers = 0.0, 0
 
     for l in range(L):
@@ -61,6 +64,7 @@ def simulate_reference(plan, inst, eff_table, noise, present):
                     break                                 # line idle today
                 j = ready[0]
                 if j != current:                          # start a new order
+                    start[j] = d + (cap_full - cap) / cap_full   # NEW
                     current = j
                     if inst["style"][j] != prev_style:    # style change
                         if prev_style != -1:
@@ -79,6 +83,8 @@ def simulate_reference(plan, inst, eff_table, noise, present):
                     cap -= need
                     finish[j] = d + (cap_full - cap) / cap_full
                     queue.remove(j)
+                    if records is not None:                          # NEW
+                        records.append((l, j, start[j], finish[j]))  # NEW
                 else:                                    # work all day on it
                     rem[j] -= cap * eff / inst["smv"][j]
                     cap = 0
@@ -88,6 +94,8 @@ def simulate_reference(plan, inst, eff_table, noise, present):
         for j in queue:                                  # not finished by D_max
             e = eff_table[l, j, k]
             finish[j] = D_max + rem[j] * inst["smv"][j] / (e * inst["workers"][l] * inst["shift"])
+            if records is not None:                                  # NEW
+                records.append((l, j, start[j], finish[j]))          # NEW
 
     tardiness = np.maximum(0, finish - inst["due"])
     return {
@@ -99,7 +107,12 @@ def simulate_reference(plan, inst, eff_table, noise, present):
     }
 
 
-
+def simulate_detail(plan, inst, eff_table, scen, s_index=0):        # NEW function
+    """One scenario with full details: KPIs + Gantt records (line, order, start, end)."""
+    records = []
+    r = simulate_reference(plan, inst, eff_table, scen.noise[s_index], scen.present[s_index], records)
+    r["gantt"] = records
+    return r
 
 
 
