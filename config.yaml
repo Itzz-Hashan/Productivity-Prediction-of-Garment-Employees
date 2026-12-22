@@ -52,9 +52,9 @@ ml:
 ga:                                # NSGA-II settings (M8)
   pop_size: 100
   n_gen: 200
-  crossover_prob: 0.9
+  crossover_prob: 0.8
   crossover_eta: 15
-  mutation_eta: 20
+  mutation_eta: 10
   n_obj: 2
   seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
