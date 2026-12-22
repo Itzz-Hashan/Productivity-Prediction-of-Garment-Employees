@@ -156,7 +156,10 @@ def main(config_path="config.yaml", quick=False, retrain=False):
         plans[name] = decode(X_best[i], eligible, ot_max, ot_step)
     rows = {name: test_plan(p, inst, eff_table, sc_test) for name, p in plans.items()}
     e4 = pd.DataFrame(rows).T.drop(columns="wt_all").astype(float).round(1)
-    e4.to_csv(out / "e4_test.csv")
+    e4 = e4.rename(columns={"f1_mean": "Lateness (average)", "f1_std": "Lateness (std)",
+                            "f2_mean": "Cost (average)", "f2_std": "Cost (std)",
+                            "on_time_%": "On time %", "ot_hours": "Overtime hours (all lines)"})
+    e4.to_csv(out / "e4_test.csv", index_label="Plan")
     print(e4.to_string())
 
     # E5: GA on one average week (deterministic) vs GA on many random weeks (stochastic)
