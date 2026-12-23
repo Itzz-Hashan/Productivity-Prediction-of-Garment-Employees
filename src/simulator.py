@@ -41,6 +41,7 @@ def simulate_reference(plan, inst, eff_table, noise, present, records=None):   #
     finish = np.zeros(N)
     start = np.zeros(N)                                   # NEW: start time of each order
     ot_cost, n_changeovers = 0.0, 0
+    work_days = np.zeros(L)                               # days of work on each line
 
     for l in range(L):
         # orders of this line, in plan priority order
@@ -90,10 +91,12 @@ def simulate_reference(plan, inst, eff_table, noise, present, records=None):   #
                     cap = 0
             if worked:                                   # pay OT only on work days
                 ot_cost += inst["workers"][l] * present[l, d] * plan.ot_hours[l] * inst["ot_cost"]
+                work_days[l] += (cap_full - cap) / cap_full      # part of the day that was used
 
         for j in queue:                                  # not finished by D_max
             e = eff_table[l, j, k]
             finish[j] = D_max + rem[j] * inst["smv"][j] / (e * inst["workers"][l] * inst["shift"])
+            work_days[l] += finish[j] - D_max
             if records is not None:                                  # NEW
                 records.append((l, j, start[j], finish[j]))          # NEW
 
@@ -104,6 +107,7 @@ def simulate_reference(plan, inst, eff_table, noise, present, records=None):   #
         "total_cost": ot_cost + n_changeovers * inst["co_cost"],
         "n_late": int((tardiness > 0).sum()),
         "n_changeovers": n_changeovers,
+        "imbalance": work_days.std(),
     }
 
 
@@ -116,17 +120,16 @@ def simulate_detail(plan, inst, eff_table, scen, s_index=0):        # NEW functi
 
 
 
-def evaluate(plan, inst, eff_table, scen):
-    """Objectives over all scenarios: f1 = mean weighted tardiness, f2 = mean cost."""
-    wt, cost = [], []
+def evaluate(plan, inst, eff_table, scen, n_obj=2):
+    """Objectives over all scenarios: f1 = mean weighted tardiness, f2 = mean cost,
+    f3 = mean workload imbalance (only if n_obj=3)."""
+    wt, cost, imb = [], [], []
     for s in range(scen.noise.shape[0]):
         r = simulate_reference(plan, inst, eff_table, scen.noise[s], scen.present[s])
         wt.append(r["weighted_tardiness"])
         cost.append(r["total_cost"])
-    return np.array([np.mean(wt), np.mean(cost)])
-
-
-
+        imb.append(r["imbalance"])
+    return np.array([np.mean(wt), np.mean(cost), np.mean(imb)])[:n_obj]
 from numba import njit
 
 
@@ -141,12 +144,14 @@ def _simulate_fast(assign, order_rank, ot_hours, workers, smv, qty, due, weight,
     n_lc = lc.shape[0]
     wt = np.zeros(S)
     cost = np.zeros(S)
+    imb = np.zeros(S)
     order_list = np.argsort(order_rank)          # orders sorted by plan priority
 
     for s in range(S):
         finish = np.zeros(N)
         ot_cost = 0.0
         n_co = 0
+        work_days = np.zeros(L)
         for l in range(L):
             # queue of this line's orders, in priority order
             queue = np.empty(N, dtype=np.int64)
@@ -206,21 +211,24 @@ def _simulate_fast(assign, order_rank, ot_hours, workers, smv, qty, due, weight,
                         cap = 0.0
                 if worked:
                     ot_cost += workers[l] * present[s, l, d] * ot_hours[l] * ot_cost_rate
+                    work_days[l] += (cap_full - cap) / cap_full
             for i in range(n_q):
                 if not done[i]:
                     j = queue[i]
                     finish[j] = D_max + rem[j] * smv[j] / (eff_table[l, j, k] * workers[l] * shift)
+                    work_days[l] += finish[j] - D_max
         total = 0.0
         for j in range(N):
             total += weight[j] * max(0.0, finish[j] - due[j])
         wt[s] = total
         cost[s] = ot_cost + n_co * co_cost
-    return wt, cost
+        imb[s] = work_days.std()
+    return wt, cost, imb
 
 
-def evaluate_fast(plan, inst, eff_table, scen):
-    """Fast version of evaluate: f1 = mean weighted tardiness, f2 = mean cost."""
-    wt, cost = _simulate_fast(
+def evaluate_fast(plan, inst, eff_table, scen, n_obj=2):
+    """Fast version of evaluate (same objectives)."""
+    wt, cost, imb = _simulate_fast(
         plan.assign.astype(np.int64), plan.priority.astype(np.int64),
         plan.ot_hours.astype(np.float64),
         inst["workers"], inst["smv"], inst["qty"], inst["due"], inst["weight"],
@@ -229,4 +237,4 @@ def evaluate_fast(plan, inst, eff_table, scen):
         float(inst["shift"]), inst["lc"].astype(np.float64),
         float(inst["eff_clip"][0]), float(inst["eff_clip"][1]),
         float(inst["ot_step"]), float(inst["ot_cost"]), float(inst["co_cost"]))
-    return np.array([wt.mean(), cost.mean()])
+    return np.array([wt.mean(), cost.mean(), imb.mean()])[:n_obj]

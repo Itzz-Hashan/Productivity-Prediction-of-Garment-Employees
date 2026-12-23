@@ -28,15 +28,15 @@ from src.simulator import evaluate_fast
 class PlanningProblem(ElementwiseProblem):
     """The planning problem for pymoo: 92 numbers in, 2 objectives out."""
 
-    def __init__(self, inst, eff_table, scen, eligible, ot_max, ot_step):
+    def __init__(self, inst, eff_table, scen, eligible, ot_max, ot_step, n_obj=2):
         N, L = len(eligible), len(inst["workers"])
-        super().__init__(n_var=2 * N + L, n_obj=2, xl=0.0, xu=1.0)
+        super().__init__(n_var=2 * N + L, n_obj=n_obj, xl=0.0, xu=1.0)
         self.inst, self.eff_table, self.scen = inst, eff_table, scen
         self.eligible, self.ot_max, self.ot_step = eligible, ot_max, ot_step
 
     def _evaluate(self, x, out, *args, **kwargs):
         plan = decode(x, self.eligible, self.ot_max, self.ot_step)
-        out["F"] = evaluate_fast(plan, self.inst, self.eff_table, self.scen)
+        out["F"] = evaluate_fast(plan, self.inst, self.eff_table, self.scen, self.n_obj)
 
 
 class History(Callback):

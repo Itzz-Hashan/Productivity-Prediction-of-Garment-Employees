@@ -77,4 +77,15 @@ def test_fast_equals_reference():
     scen = Scenarios(rng.normal(0, 0.06, (20, 2, 10)), rng.uniform(0.9, 1, (20, 2, 10)))
     for _ in range(20):
         plan = Plan(rng.integers(0, 2, 3), rng.permutation(3), rng.choice([0, 0.5, 1, 2], 2))
-        assert np.allclose(evaluate(plan, inst, eff, scen), evaluate_fast(plan, inst, eff, scen))
+        assert np.allclose(evaluate(plan, inst, eff, scen, n_obj=3),
+                           evaluate_fast(plan, inst, eff, scen, n_obj=3))
+
+
+
+
+
+def test_imbalance_hand_calculation():
+    # Line 0 works 1.875 days, line 1 works 0.625 days. Mean 1.25, std 0.625.
+    inst, eff, scen, plan = tiny_case()
+    r = run(plan, inst, eff, scen)
+    assert np.isclose(r["imbalance"], 0.625)        

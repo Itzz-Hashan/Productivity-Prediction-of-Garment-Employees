@@ -19,3 +19,13 @@ def knee_point(F):
     ab, ap = b - a, Fn - a
     d = np.abs(ab[0] * ap[:, 1] - ab[1] * ap[:, 0]) / np.linalg.norm(ab)
     return int(d.argmax())
+
+
+
+
+
+def balanced_plan(F):
+    """Index of the plan closest to the ideal point (0 in every objective, after scaling to 0-1).
+    Works with any number of objectives."""
+    Fn = (F - F.min(axis=0)) / (F.max(axis=0) - F.min(axis=0))
+    return int(np.sqrt((Fn ** 2).sum(axis=1)).argmin())
