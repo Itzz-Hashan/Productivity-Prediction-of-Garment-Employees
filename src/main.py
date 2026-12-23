@@ -26,6 +26,7 @@ import numpy as np
 import pandas as pd
 import yaml
 from pymoo.indicators.hv import HV
+from scipy.stats import ttest_rel
 
 from src.baselines import edd_plan
 from src.data_loader import clean, load_raw
@@ -33,7 +34,7 @@ from src.efficiency_table import build_eff_table
 from src.encoding import decode, eligible_lines, encode
 from src.experiments import test_plan
 from src.instance_generator import add_quantities, check_feasible, make_lines, make_orders
-from src.metrics import knee_point
+from src.metrics import balanced_plan
 from src.ml_model import compare_models, get_residuals, load_training_data, make_pipeline
 from src.optimiser import PlanningProblem, SingleObjectiveProblem, run_ga_single, run_nsga2
 from src.plots import gantt_chart
@@ -69,7 +70,7 @@ def scaled_hv(fronts):
     """Hypervolume of each front, all scaled in the same way (bigger is better)."""
     all_F = np.vstack(fronts)
     lo, hi = all_F.min(axis=0), all_F.max(axis=0)
-    hv = HV(ref_point=np.array([1.1, 1.1]))
+    hv = HV(ref_point=np.full(len(lo), 1.1))
     return [hv((F - lo) / (hi - lo)) for F in fronts]
 
 
@@ -127,7 +128,8 @@ def main(config_path="config.yaml", quick=False, retrain=False):
     seeds_x = [encode(edd, eligible, ot_max), encode(edd_ot, eligible, ot_max)]
 
     print("\n[5/7] NSGA-II with several seeds (E3)")
-    problem = PlanningProblem(inst, eff_table, sc_search, eligible, ot_max, ot_step)
+    n_obj = cfg["ga"]["n_obj"]
+    problem = PlanningProblem(inst, eff_table, sc_search, eligible, ot_max, ot_step, n_obj)
     results = []
     for seed in cfg["ga"]["seeds"]:
         res, _ = run_nsga2(problem, cfg, seed, start_plans(seed, cfg, problem.n_var, seeds_x))
@@ -138,15 +140,24 @@ def main(config_path="config.yaml", quick=False, retrain=False):
     e3.to_csv(out / "e3_seeds_hv.csv", index=False)
     print("HV mean", e3["hv"].mean().round(4), "| std", e3["hv"].std(ddof=0).round(4))
 
+
     print("\n[6/7] Compare all methods on new weeks (E4, E5)")
     F, X_best = results[0].F, results[0].X          # main run = first seed
     np.savez(out / "pareto_seed1.npz", F=F, X=X_best)
-    picks = {"NSGA-II min tardiness": F[:, 0].argmin(),
-             "NSGA-II knee": knee_point(F),
-             "NSGA-II min cost": F[:, 1].argmin()}
+    picks = {"NSGA-II min lateness": F[:, 0].argmin(),
+             "NSGA-II min cost": F[:, 1].argmin(),
+             "NSGA-II fairest": F[:, 2].argmin(),
+             "NSGA-II balanced": balanced_plan(F)}
+
+    # Fair test: random search checks as many plans as the GA
+    n_random = cfg["ga"]["pop_size"] * cfg["ga"]["n_gen"]
     rng = np.random.default_rng(0)
-    rand_plans = [decode(rng.random(problem.n_var), eligible, ot_max, ot_step) for _ in range(1000)]
-    best_rand = min(rand_plans, key=lambda p: evaluate_fast(p, inst, eff_table, sc_search)[0])
+    best_rand, best_f1 = None, np.inf
+    for _ in range(n_random):
+        p = decode(rng.random(problem.n_var), eligible, ot_max, ot_step)
+        f1 = evaluate_fast(p, inst, eff_table, sc_search)[0]
+        if f1 < best_f1:
+            best_rand, best_f1 = p, f1
     sp = SingleObjectiveProblem(inst, eff_table, sc_search, eligible, ot_max, ot_step)
     single = run_ga_single(sp, cfg, 1, start_plans(1, cfg, problem.n_var, seeds_x))
 
@@ -155,53 +166,58 @@ def main(config_path="config.yaml", quick=False, retrain=False):
     for name, i in picks.items():
         plans[name] = decode(X_best[i], eligible, ot_max, ot_step)
     rows = {name: test_plan(p, inst, eff_table, sc_test) for name, p in plans.items()}
-    e4 = pd.DataFrame(rows).T.drop(columns="wt_all").astype(float).round(1)
+    e4 = pd.DataFrame(rows).T.drop(columns="wt_all").astype(float).round(2)
     e4 = e4.rename(columns={"f1_mean": "Lateness (average)", "f1_std": "Lateness (std)",
                             "f2_mean": "Cost (average)", "f2_std": "Cost (std)",
+                            "f3_mean": "Imbalance (average)", "f3_std": "Imbalance (std)",
                             "on_time_%": "On time %", "ot_hours": "Overtime hours (all lines)"})
     e4.to_csv(out / "e4_test.csv", index_label="Plan")
     print(e4.to_string())
 
     # E5: GA on one average week (deterministic) vs GA on many random weeks (stochastic)
     def real_F(X):
-        return np.array([evaluate_fast(decode(x, eligible, ot_max, ot_step), inst, eff_table, sc_test) for x in X])
+        return np.array([evaluate_fast(decode(x, eligible, ot_max, ot_step), inst, eff_table, sc_test, n_obj)
+                         for x in X])
 
-    problem_det = PlanningProblem(inst, eff_table, sc_mean, eligible, ot_max, ot_step)
-    e5_seeds = cfg["ga"]["seeds"][:5]
+    problem_det = PlanningProblem(inst, eff_table, sc_mean, eligible, ot_max, ot_step, n_obj)
     det, sto = [], []
-    for seed, res in zip(e5_seeds, results):
+    for seed, res in zip(cfg["ga"]["seeds"], results):
         res_det, _ = run_nsga2(problem_det, cfg, seed, start_plans(seed, cfg, problem.n_var, seeds_x))
         det.append(real_F(res_det.X))
         sto.append(real_F(res.X))
     hvs = scaled_hv(det + sto)
-    e5 = pd.DataFrame({"seed": e5_seeds, "HV deterministic": hvs[:len(det)],
+    e5 = pd.DataFrame({"seed": cfg["ga"]["seeds"], "HV deterministic": hvs[:len(det)],
                        "HV stochastic": hvs[len(det):]}).round(4)
     e5.to_csv(out / "e5_normal.csv", index=False)
     print(e5.to_string(index=False))
+    p_value = ttest_rel(e5["HV deterministic"], e5["HV stochastic"]).pvalue
+    print("HV means:", e5["HV deterministic"].mean().round(4), "vs", e5["HV stochastic"].mean().round(4),
+          "| paired t-test p =", round(p_value, 4))
 
     print("\n[7/7] Figures")
-    plt.figure(figsize=(9, 6))
-    plt.scatter(F[:, 1], F[:, 0], s=15, label="NSGA-II front")
+    plt.figure(figsize=(10, 6))
+    dots = plt.scatter(F[:, 1], F[:, 0], c=F[:, 2], cmap="viridis", s=25, label="NSGA-II front")
+    plt.colorbar(dots, label="f3: workload imbalance (days)")
     for name, mark in {"EDD": "s", "EDD + 2h OT": "D", "Single-obj GA": "^"}.items():
         f1, f2 = evaluate_fast(plans[name], inst, eff_table, sc_search)
         plt.scatter(f2, f1, s=90, marker=mark, edgecolor="black", label=name)
     for name, i in picks.items():
         plt.scatter(F[i, 1], F[i, 0], s=220, marker="*", edgecolor="black", label=name)
     plt.xlabel("f2: mean cost"); plt.ylabel("f1: mean weighted tardiness")
-    plt.title("Pareto front, baselines and the 3 chosen plans")
+    plt.title("Pareto front (3 objectives), baselines and the 4 chosen plans")
     plt.legend()
     plt.savefig(out / "fig_pareto_main.png", dpi=150)
-    knee = simulate_detail(plans["NSGA-II knee"], inst, eff_table, sc_mean)
-    gantt_chart(knee["gantt"], inst["due"], L, "Knee plan (average week)", out / "fig_gantt_knee.png")
+    balanced = simulate_detail(plans["NSGA-II balanced"], inst, eff_table, sc_mean)
+    gantt_chart(balanced["gantt"], inst["due"], L, "Balanced plan (average week)",
+                out / "fig_gantt_balanced.png")
     plt.close("all")
 
-    
-    # Save the knee plan as a table that a manager can read
-    table = pd.DataFrame(knee["gantt"], columns=["line", "order", "start_day", "end_day"])
+    # Save the balanced plan as a table that a manager can read
+    table = pd.DataFrame(balanced["gantt"], columns=["line", "order", "start_day", "end_day"])
     table["due_day"] = inst["due"][table["order"]].astype(int)
     table["late"] = table["end_day"] > table["due_day"]
-    table["overtime_hours"] = plans["NSGA-II knee"].ot_hours[table["line"]]
-    table.round(1).to_csv(out / "knee_plan.csv", index=False)
+    table["overtime_hours"] = plans["NSGA-II balanced"].ot_hours[table["line"]]
+    table.round(1).to_csv(out / "balanced_plan.csv", index=False)
 
     print(f"\nFinished in {time.time() - t0:.0f} s. Results are in {out}")
     return e4

@@ -55,7 +55,7 @@ ga:                                # NSGA-II settings (M8)
   crossover_prob: 0.8
   crossover_eta: 15
   mutation_eta: 10
-  n_obj: 2
+  n_obj: 3
   seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
 experiments:
