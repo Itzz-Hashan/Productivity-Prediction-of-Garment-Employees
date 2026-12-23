@@ -7,8 +7,6 @@ What it does:
 
 Input:  results from M10
 Output: PNG files in results/figures/
-
-Status: empty for now. We write the code in Milestone 8.
 """
 import matplotlib.pyplot as plt
 

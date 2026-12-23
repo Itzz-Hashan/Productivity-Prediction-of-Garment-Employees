@@ -7,8 +7,6 @@ What it does:
 
 Input:  data statistics from M1 + settings in config.yaml
 Output: data/processed/orders.csv, data/processed/lines.csv
-
-Status: empty for now. We write the code in Milestone 4.
 """
 import numpy as np
 import pandas as pd

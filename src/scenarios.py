@@ -7,8 +7,6 @@ What it does:
 
 Input:  residuals (M2) + absenteeism settings + a seed from config.yaml
 Output: a Scenarios object with noise[S, L, D] and present[S, L, D]
-
-Status: empty for now. We write the code in Milestone 5.
 """
 from dataclasses import dataclass
 import numpy as np

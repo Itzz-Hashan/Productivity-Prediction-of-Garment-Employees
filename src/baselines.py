@@ -7,8 +7,6 @@ What it does:
 
 Input:  instance (M3) + eff_table (M4)
 Output: Plans in the same format as the GA, so the same simulator can judge them
-
-Status: empty for now. We write the code in Milestone 7.
 """
 import numpy as np
 from src.encoding import Plan

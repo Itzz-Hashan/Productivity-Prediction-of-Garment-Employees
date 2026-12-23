@@ -7,8 +7,6 @@ What it does:
 
 Input:  plans + the 500 test scenarios
 Output: tables in results/tables/ and saved runs in results/runs/
-
-Status: empty for now. We write the code in Milestone 8.
 """
 import numpy as np
 from src.simulator import simulate_reference

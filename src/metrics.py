@@ -7,8 +7,6 @@ What it does:
 
 Input:  objective values (F) and scenario results
 Output: numbers used in the result tables
-
-Status: empty for now. We write the code in Milestone 8.
 """
 import numpy as np
 

@@ -8,8 +8,6 @@ What it does:
 
 Input:  the clean sewing DataFrame from M1
 Output: models/productivity_model.joblib, models/residuals.npy, results/tables/ml_comparison.csv
-
-Status: empty for now. We write the code in Milestone 3.
 """
 
 import numpy as np

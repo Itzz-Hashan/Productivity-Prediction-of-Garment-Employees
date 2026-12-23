@@ -2,54 +2,13 @@
 
 CM4607 Computational Intelligence, Part A coursework.
 
-A garment factory must decide **which sewing line makes each order**, **in which order**,
-and **how much overtime** each line works. Productivity is uncertain (absent workers,
-good and bad days), so we:
+A garment factory must decide **which sewing line makes each order**, **in which sequence**,
+and **how much overtime** each line works. Productivity is uncertain, so we:
 
 1. train a **machine learning model** on real factory data to predict line efficiency,
 2. use **Monte Carlo simulation** to create many possible future weeks,
 3. use **NSGA-II** (a multi-objective genetic algorithm) to find plans that are good in
-   both goals: **low lateness** and **low cost**, over all those future weeks.
-
-```
-Orders + Lines -> ML predicts efficiency -> Monte Carlo makes many future weeks
--> Simulator scores each plan -> NSGA-II finds the best plans -> compare with baselines -> show results
-```
-
-## Project structure
-
-```
-config.yaml          all settings and random seeds
-requirements.txt     Python libraries
-app.py               M12  Streamlit demo app
-data/raw/            the UCI dataset (CSV)
-data/processed/      clean data, orders.csv, lines.csv
-models/              saved ML model, residuals, efficiency table
-notebooks/           data exploration notebook
-src/                 the code, one file per module (see the table below)
-tests/               pytest tests
-results/figures/     PNG figures for the report
-results/tables/      CSV result tables
-results/runs/        saved runs (not uploaded to GitHub)
-```
-
-## Modules (one box in the diagram = one file)
-
-| # | Module | File | Input | Output |
-|---|---|---|---|---|
-| M1 | Data loader & cleaner | `src/data_loader.py` | raw UCI CSV | clean sewing data |
-| M2 | Productivity model (ML) | `src/ml_model.py` | clean data | model, metrics, residuals |
-| M3 | Instance generator | `src/instance_generator.py` | data stats + config | `orders.csv`, `lines.csv` |
-| M4 | Efficiency table | `src/efficiency_table.py` | model + orders + lines | `eff_table[line, order, ot]` |
-| M5 | Scenario generator | `src/scenarios.py` | residuals + absenteeism + seed | noise and attendance arrays |
-| M6 | Simulator | `src/simulator.py` | plan + instance + table + scenarios | lateness, cost, KPIs |
-| M7 | Encoding / decoding | `src/encoding.py` | chromosome | plan |
-| M8 | Optimiser (NSGA-II) | `src/optimiser.py` | problem + GA settings | Pareto set and front |
-| M9 | Baselines | `src/baselines.py` | instance + table | EDD, EDD+OT, random plans |
-| M10 | Experiments & metrics | `src/experiments.py`, `src/metrics.py` | plans + test scenarios | tables |
-| M11 | Plots | `src/plots.py` | results | figures |
-| M12 | Demo app | `app.py` | everything | interactive demo |
-| -- | Pipeline runner | `src/main.py` | `config.yaml` | runs M1 to M11 |
+   3 goals: **low lateness**, **low cost** and a **fair workload** between the lines.
 
 ## Install
 
@@ -62,24 +21,48 @@ pip install -r requirements.txt
 ## Run
 
 ```powershell
-python -m src.data_loader                         # clean the data (Milestone 2)
-python -m src.main --config config.yaml --quick   # fast check (small settings)
-python -m src.main --config config.yaml           # full run
-streamlit run app.py                              # demo app
-pytest -q                                         # tests
+python -m src.main                            # full run, all experiments (about 1-2 minutes)
+python -m src.demo                            # demo in the terminal, step by step
+python -m src.demo --load 1.2 --absent 0.2    # what if: more work, more absent workers
+python -m src.main --quick                    # fast check with small settings
+python -m pytest -q                           # tests
 ```
 
-## Progress
+The full run saves its tables and figures in `results/runs/full`.
 
-- [x] Milestone 1: setup (folders, config, requirements, README)
-- [x] Milestone 2: data loading and cleaning
-- [ ] Milestone 3: ML model (E1)
-- [ ] Milestone 4: synthetic orders and lines
-- [ ] Milestone 5: efficiency table, scenarios, simulator, tests
-- [ ] Milestone 6: encoding, NSGA-II, fast simulator
-- [ ] Milestone 7: baselines
-- [ ] Milestone 8: experiments E3, E4, E5 and main figures
-- [ ] Milestone 9: full pipeline with one command
+## Modules
+
+| # | Module | File | Input | Output |
+|---|---|---|---|---|
+| M1 | Data loader and cleaner | `src/data_loader.py` | raw UCI CSV | clean sewing data |
+| M2 | Productivity model (ML) | `src/ml_model.py` | clean data | model, residuals |
+| M3 | Instance generator | `src/instance_generator.py` | clean data + config | 40 orders, 12 lines |
+| M4 | Efficiency table | `src/efficiency_table.py` | model + orders + lines | efficiency of each line, order and overtime level |
+| M5 | Scenario generator | `src/scenarios.py` | residuals + absence + seed | random future weeks |
+| M6 | Simulator | `src/simulator.py` | plan + M3 + M4 + M5 | lateness, cost, workload imbalance |
+| M7 | Encoding / decoding | `src/encoding.py` | chromosome (92 numbers) | plan |
+| M8 | Optimiser (NSGA-II) | `src/optimiser.py` | scores from M6 + GA settings | Pareto front |
+| M9 | Baselines | `src/baselines.py` | M3 + M4 | EDD plans |
+| M10 | Experiments and metrics | `src/experiments.py`, `src/metrics.py` | plans + 500 test weeks | result tables |
+| M11 | Plots | `src/plots.py` | results | figures |
+| M12 | Terminal demo | `src/demo.py` | everything | live demo |
+| -- | Pipeline runner | `src/main.py` | `config.yaml` | runs everything |
+
+## Notebooks
+
+| Notebook | Content |
+|---|---|
+| 01 to 05 | data, ML model, Monte Carlo and simulator |
+| 06, 07 | first GA run, comparison with simple methods |
+| 08 | **final results** |
+| 09, 10 | GA settings test, number of scenarios |
+| 11 | 2 objectives vs 3 objectives |
+
+## Other folders
+
+- `config.yaml`: all settings and random seeds
+- `models/`: saved ML model, residuals and efficiency table
+- `results/tables/`, `reports/figures/`: tables and figures from the notebooks
 
 ## Data
 

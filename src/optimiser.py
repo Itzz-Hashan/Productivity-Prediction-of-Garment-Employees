@@ -3,12 +3,10 @@ M8: Optimiser (NSGA-II with pymoo)
 
 What it does:
     The multi-objective genetic algorithm. It searches for plans that are good in
-    both goals: low expected lateness AND low expected cost.
+    all goals: low expected lateness, low expected cost and a fair workload.
 
 Input:  the planning problem (M6 + M7) + GA settings from config.yaml
 Output: the Pareto set (best plans X), Pareto front (their scores F), and history
-
-Status: empty for now. We write the code in Milestone 6.
 """
 
 
@@ -26,7 +24,7 @@ from src.simulator import evaluate_fast
 
 
 class PlanningProblem(ElementwiseProblem):
-    """The planning problem for pymoo: 92 numbers in, 2 objectives out."""
+    """The planning problem for pymoo: 92 numbers in, 3 objectives out (2 if n_obj=2)."""
 
     def __init__(self, inst, eff_table, scen, eligible, ot_max, ot_step, n_obj=2):
         N, L = len(eligible), len(inst["workers"])

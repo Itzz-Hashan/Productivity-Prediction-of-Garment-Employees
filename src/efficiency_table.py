@@ -7,8 +7,6 @@ What it does:
 
 Input:  the trained model (M2) + orders and lines (M3)
 Output: models/eff_table.npy with shape [lines, orders, overtime levels]
-
-Status: empty for now. We write the code in Milestone 5.
 """
 import numpy as np
 import pandas as pd

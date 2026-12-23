@@ -7,8 +7,6 @@ What it does:
 
 Input:  chromosome x (length 2*N + L = 92)
 Output: a Plan object (assign, priority, ot_hours)
-
-Status: empty for now. We write the code in Milestone 6.
 """
 from dataclasses import dataclass
 import numpy as np
