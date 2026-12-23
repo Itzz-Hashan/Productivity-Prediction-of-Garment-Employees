@@ -1,8 +1,9 @@
-,f1_mean,f1_std,f2_mean,f2_std,on_time_%,ot_hours
-EDD,136.5,3.0,750.0,0.0,47.8,0.0
-EDD + 2h OT,81.4,2.3,23153.2,207.9,55.8,24.0
-Best random,266.1,7.5,12208.4,110.1,45.8,11.0
-Single-obj GA,59.5,2.3,22222.2,207.0,60.8,23.0
-NSGA-II min tardiness,64.0,2.1,16835.9,181.8,62.3,14.0
-NSGA-II knee,94.2,2.8,3498.2,85.8,57.4,2.0
-NSGA-II min cost,121.7,3.0,390.2,3.8,53.8,0.0
+Plan,Lateness (average),Lateness (std),Cost (average),Cost (std),Imbalance (average),Imbalance (std),On time %,Overtime hours (all lines)
+EDD,136.49,3.02,750.0,0.0,5.28,0.09,47.77,0.0
+EDD + 2h OT,81.41,2.32,23153.18,207.86,4.35,0.08,55.84,24.0
+Best random,207.25,3.87,13630.45,133.3,8.63,0.12,50.93,12.5
+Single-obj GA,59.53,2.32,22222.2,206.98,3.57,0.09,60.75,23.0
+NSGA-II min lateness,60.2,2.13,16960.14,184.46,3.31,0.09,67.22,14.5
+NSGA-II min cost,136.03,3.04,390.0,0.0,4.58,0.1,52.47,0.0
+NSGA-II fairest,71.88,2.65,17800.36,192.62,2.92,0.1,55.83,16.0
+NSGA-II balanced,77.14,2.77,7888.15,127.57,3.32,0.1,56.64,6.0
