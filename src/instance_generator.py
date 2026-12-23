@@ -33,7 +33,7 @@ def make_lines(df, cfg):
     lines["skill_level"] = [levels[r] for r in rank]
 
     lines["ot_max_hours"] = cfg["simulation"]["ot_max_hours"]
-    return lines
+    return lines.head(cfg["instance"]["n_lines"])      # use only the first n lines (max 12)
 
 
 
