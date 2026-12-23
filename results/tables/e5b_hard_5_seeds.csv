@@ -1,6 +1,0 @@
-seed,HV deterministic,HV stochastic,det promise gap,stochastic better
-1,0.8974,0.9174,2.0351,True
-2,0.7874,0.8503,2.3386,True
-3,0.8192,0.9284,2.1093,True
-4,0.8792,0.8685,2.0757,False
-5,0.9141,0.9742,2.456,True
