@@ -1,8 +1,6 @@
-@"
 [theme]
 base = "light"
 primaryColor = "#257de0"
 backgroundColor = "#ffffff"
 secondaryBackgroundColor = "#f3f6fa"
 textColor = "#1c2733"
-"@ | Set-Content .streamlit\config.toml -Encoding ascii
