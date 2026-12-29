@@ -23,6 +23,7 @@ pip install -r requirements.txt
 ```powershell
 python -m src.main                            # full run, all experiments (about 1-2 minutes)
 streamlit run app.py                          # demo app in the browser (used in the viva)
+python -m src.demo                            # demo in the terminal, step by step
 python -m src.demo --load 1.2 --absent 0.2    # what if: more work, more absent workers
 python -m src.main --quick                    # fast check with small settings
 python -m pytest -q                           # tests
