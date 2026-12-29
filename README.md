@@ -46,7 +46,7 @@ The full run saves its tables and figures in `results/runs/full`.
 | M9 | Baselines | `src/baselines.py` | M3 + M4 | EDD plans |
 | M10 | Experiments and metrics | `src/experiments.py`, `src/metrics.py` | plans + 500 test weeks | result tables |
 | M11 | Plots | `src/plots.py` | results | figures |
-| M12 | Terminal demo | `src/demo.py` | everything | live demo |
+| M12 | Demo app (Streamlit) | `app.py` | everything | live demo in the browser |
 | -- | Pipeline runner | `src/main.py` | `config.yaml` | runs everything |
 
 ## Notebooks
