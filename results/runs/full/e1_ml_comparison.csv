@@ -1,0 +1,4 @@
+model,MAE,RMSE,R2
+linear,0.0455,0.0723,0.7815
+random_forest,0.0346,0.0664,0.8156
+xgboost,0.0347,0.0636,0.8311
