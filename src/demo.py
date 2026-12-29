@@ -1,17 +1,4 @@
-"""
-M12: Terminal demo (for the viva)
-
-What it does:
-    Shows the whole project in the terminal in 8 short steps, with a live GA run.
-    Press Enter to go to the next step.
-
-Input:  config.yaml, clean data and the saved ML results
-Output: text in the terminal, and the Gantt chart of the live run (results/runs/demo/gantt.png)
-
-Run:    python -m src.demo                              (same settings as the report)
-        python -m src.demo --load 1.2 --absent 0.2      (what if: more work, more absence)
-        add --no-pause to show everything without waiting
-"""
+# M12: demo in the terminal: python -m src.demo
 import argparse
 import time
 import warnings
@@ -33,14 +20,14 @@ from src.plots import gantt_chart
 from src.scenarios import make_scenarios, mean_scenario
 from src.simulator import make_instance, simulate_detail
 
-warnings.filterwarnings("ignore", message=".*non-interactive.*")   # the chart opens as a picture file
-FULL = Path("results/runs/full")                 # results saved by src/main.py
+# the chart opens as a picture, so hide this warning
+warnings.filterwarnings("ignore", message=".*non-interactive.*")
+# folder with the results of main.py
+FULL = Path("results/runs/full")
 GANTT = Path("results/runs/demo/gantt.png")
-              
 
 
-
-# Saved results of the full experiments (made by the notebooks)
+# graphs and tables from the notebooks
 RESULT_FILES = {
     "reports/figures/fig_pareto_main.png": "Pareto front and the baselines",
     "reports/figures/fig_gantt_balanced.png": "Gantt chart of the balanced plan",
@@ -52,15 +39,15 @@ RESULT_FILES = {
 }
 
 
+# wait for Enter, then print the title of the step
 def title(text, pause):
-    """Wait for Enter, then print a step title."""
     if pause:
         input("\nPress Enter to continue...")
     print("\n" + "=" * 78 + "\n" + text + "\n" + "=" * 78)
 
 
+# print the plan as one small table for each line
 def line_tables(records, due, ot_hours):
-    """The plan as tables, one for each line (same as notebook 08)."""
     table = pd.DataFrame(records, columns=["Line", "Order", "Start day", "Finish day"])
     table["Due day"] = due[table["Order"]].astype(int)
     table["Result"] = np.where(table["Finish day"] > table["Due day"], "LATE", "On time")
@@ -73,6 +60,7 @@ def line_tables(records, due, ot_hours):
 def main(load=None, absent=None, pause=True):
     with open("config.yaml", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
+    # use the values from the command line, if we get them
     if load is not None:
         cfg["instance"]["load_factor"] = load
     if absent is not None:
@@ -81,6 +69,7 @@ def main(load=None, absent=None, pause=True):
     ot_max, ot_step = sim["ot_max_hours"], sim["ot_step"]
 
     title("STEP 1: THE PROBLEM", pause=False)
+    # same lines and orders as in the report
     df = pd.read_csv("data/processed/sewing_clean.csv")
     rng = np.random.default_rng(cfg["instance"]["seed"])
     lines = make_lines(df, cfg)
@@ -100,6 +89,7 @@ def main(load=None, absent=None, pause=True):
     L = len(lines)
     D_max = sim["dmax_factor"] * cfg["instance"]["horizon_days"]
     eff_table, residuals = np.load("models/eff_table.npy"), np.load("models/residuals.npy")
+    # 30 weeks for the search, 500 new weeks for the test
     sc_search = make_scenarios(u["S_search"], L, D_max, residuals, cfg, u["seed_search"])
     sc_test = make_scenarios(u["S_test"], L, D_max, residuals, cfg, u["seed_test"])
     print(f"{u['S_search']} random weeks for the search, {u['S_test']} NEW random weeks for the final test")
@@ -114,6 +104,7 @@ def main(load=None, absent=None, pause=True):
     print(f"Chromosome: {problem.n_var} numbers | population {ga['pop_size']} | {ga['n_gen']} generations")
     print("Running, please wait...")
     t0 = time.time()
+    # start with 98 random plans + 2 EDD plans, then run the GA live
     seeds_x = [encode(edd, eligible, ot_max), encode(edd_ot, eligible, ot_max)]
     res, hist = run_nsga2(problem, cfg, 1, start_plans(1, cfg, problem.n_var, seeds_x))
     print(f"Finished in {time.time() - t0:.1f} s. Plans on the Pareto front: {len(res.F)}")
@@ -126,6 +117,7 @@ def main(load=None, absent=None, pause=True):
 
     title(f"STEP 5: COMPARE THE PLANS ON {u['S_test']} NEW WEEKS", pause)
     F = res.F
+    # 4 plans from the Pareto front
     picks = {"NSGA-II min lateness": F[:, 0].argmin(), "NSGA-II min cost": F[:, 1].argmin(),
              "NSGA-II fairest": F[:, 2].argmin(), "NSGA-II balanced": balanced_plan(F)}
     plans = {"EDD": edd, "EDD + 2h OT": edd_ot}
@@ -139,6 +131,7 @@ def main(load=None, absent=None, pause=True):
 
     title("STEP 6: THE BALANCED PLAN (one average week)", pause)
     plan = plans["NSGA-II balanced"]
+    # show the balanced plan in one average week
     detail = simulate_detail(plan, inst, eff_table, mean_scenario(L, D_max, cfg))
     line_tables(detail["gantt"], inst["due"], plan.ot_hours)
     print(f"Late orders: {detail['n_late']} of {len(orders)} | style changes: {detail['n_changeovers']}")
@@ -147,7 +140,7 @@ def main(load=None, absent=None, pause=True):
     print("Opening the Gantt chart:", GANTT)
     webbrowser.open(GANTT.resolve().as_uri())
 
-    
+
     title("STEP 7: FINAL RESULTS OF THE FULL RUN (python -m src.main)", pause)
     if (FULL / "e4_test.csv").exists():
         e4 = pd.read_csv(FULL / "e4_test.csv")
@@ -160,8 +153,6 @@ def main(load=None, absent=None, pause=True):
     title("STEP 8: SAVED RESULTS (Ctrl + click a file to open it)", pause)
     for path, text in RESULT_FILES.items():
         print(f"{path:<46}{text}")
-
-
 
 
 if __name__ == "__main__":

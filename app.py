@@ -1,16 +1,4 @@
-"""
-M12: Demo app (Streamlit)
-
-What it does:
-    Shows the project in 4 tabs: the problem, the live NSGA-II run,
-    the chosen plan, and the test on 500 new weeks.
-    It only calls the functions in src/, so the logic is the same as in the report.
-
-Input:  config.yaml, clean data and the saved ML results
-Output: an interactive page in the browser
-
-Run:    streamlit run app.py
-"""
+# M12: Streamlit app for the demo, run with: streamlit run app.py
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -27,10 +15,12 @@ from src.optimiser import PlanningProblem, run_nsga2
 from src.scenarios import make_scenarios, mean_scenario
 from src.simulator import evaluate_fast, make_instance, simulate_detail
 
+# colours and names
 BLUE, ORANGE, RED, GREY, GREEN = "#257de0", "#f47230", "#dc3c3d", "#8a94a0", "#00a888"
-RULE, RULE_OT = "EDD rule", "EDD rule + 2 h overtime"      # EDD = earliest due date first
-GOALS = ["Lateness", "Cost", "Imbalance (days)"]           # f1, f2, f3
+RULE, RULE_OT = "EDD rule", "EDD rule + 2 h overtime"
+GOALS = ["Lateness", "Cost", "Imbalance (days)"]
 
+# CSS for the look of the page
 STYLE = """<style>
 .block-container {max-width: 1150px; padding-top: 4.5rem;}
 .banner {background: #12355b; color: white; padding: 22px 28px; border-radius: 12px; margin-bottom: 10px;}
@@ -42,12 +32,11 @@ BANNER = """<div class="banner"><b>Garment Sewing-Line Planner</b>
 <div>Machine learning predicts, Monte Carlo adds risk, NSGA-II finds the best plans</div></div>"""
 
 
-# ---------- Calculations ----------
-
+# run everything for one situation: data -> random weeks -> GA -> test
 def solve(load, absent, status):
-    """Run the whole pipeline for one situation and return everything the tabs need."""
     with open("config.yaml", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
+    # the 2 sliders change these values
     cfg["instance"]["load_factor"] = load
     cfg["uncertainty"]["abs_max"] = absent
     u, sim, ga = cfg["uncertainty"], cfg["simulation"], cfg["ga"]
@@ -58,6 +47,7 @@ def solve(load, absent, status):
     rng = np.random.default_rng(cfg["instance"]["seed"])
     lines = make_lines(data, cfg)
     orders = add_quantities(make_orders(data, cfg, rng), lines, cfg, rng)
+    # use the saved ML results, so no training in the app
     eff_table, residuals = np.load("models/eff_table.npy"), np.load("models/residuals.npy")
     inst, eligible = make_instance(lines, orders, cfg), eligible_lines(orders, lines)
 
@@ -67,6 +57,7 @@ def solve(load, absent, status):
     sc_test = make_scenarios(u["S_test"], L, D_max, residuals, cfg, u["seed_test"])
 
     status.write(f"3. NSGA-II: {ga['pop_size']} plans, {ga['n_gen']} generations")
+    # the 2 EDD plans
     plans = {RULE: edd_plan(orders, lines, eff_table, eligible, ot_hours=0.0),
              RULE_OT: edd_plan(orders, lines, eff_table, eligible, ot_hours=ot_max)}
     problem = PlanningProblem(inst, eff_table, sc_search, eligible, ot_max, ot_step, ga["n_obj"])
@@ -74,6 +65,7 @@ def solve(load, absent, status):
     res, hist = run_nsga2(problem, cfg, 1, start_plans(1, cfg, problem.n_var, seeds_x))
 
     status.write(f"4. Test the plans on {u['S_test']} new random weeks")
+    # choose 4 plans from the Pareto front
     F = res.F
     picks = {"Balanced": balanced_plan(F), "Lowest lateness": F[:, 0].argmin(),
              "Lowest cost": F[:, 1].argmin(), "Fairest workload": F[:, 2].argmin()}
@@ -83,25 +75,23 @@ def solve(load, absent, status):
     return {
         "load": load, "absent": absent, "cfg": cfg, "orders": orders, "lines": lines,
         "due": inst["due"], "F": F, "plans": plans, "picks": list(picks),
-        "best": np.array([front.min(axis=0) for front in hist.fronts]),       # best goals, each generation
+        "best": np.array([front.min(axis=0) for front in hist.fronts]),
         "score": {n: evaluate_fast(p, inst, eff_table, sc_search, n_obj=3) for n, p in plans.items()},
         "test": {n: test_plan(p, inst, eff_table, sc_test) for n, p in plans.items()},
         "week": {n: simulate_detail(p, inst, eff_table, average_week) for n, p in plans.items()},
     }
 
 
-# ---------- Charts ----------
-
+# best value of one goal in each generation
 def line_chart(values, title):
-    """Best value of one goal in each generation."""
     fig = go.Figure(go.Scatter(x=np.arange(1, len(values) + 1), y=values, line=dict(color=BLUE, width=2),
                                hovertemplate="Generation %{x}<br>Best value %{y:,.2f}<extra></extra>"))
     fig.update_layout(title=title, height=270, margin=dict(l=10, r=10, t=50, b=10), xaxis_title="Generation")
     return fig
 
 
+# all the good plans, the EDD plans and the chosen plan (star)
 def pareto_chart(run, choice):
-    """All plans on the Pareto front, the two EDD plans and the chosen plan."""
     F = run["F"]
     hover = "Cost %{x:,.0f}<br>Lateness %{y:.1f}<br>Imbalance %{customdata:.2f} days<extra>%{fullData.name}</extra>"
     fig = go.Figure(go.Scatter(
@@ -118,16 +108,16 @@ def pareto_chart(run, choice):
     return fig
 
 
+# the plan as a table, one row for each order
 def plan_table(run, name):
-    """The plan as a table: one row for each order."""
     table = pd.DataFrame(run["week"][name]["gantt"], columns=["Line", "Order", "Start day", "Finish day"])
     table["Due day"] = run["due"][table["Order"]].astype(int)
     table["Result"] = np.where(table["Finish day"] > table["Due day"], "Late", "On time")
     return table
 
 
+# one bar for each order, red = late
 def gantt(table, n_lines):
-    """One bar for each order. The number on the bar is the order number."""
     fig = go.Figure()
     for result, color in [("On time", BLUE), ("Late", RED)]:
         t = table[table["Result"] == result]
@@ -144,8 +134,8 @@ def gantt(table, n_lines):
     return fig
 
 
+# lateness of the plans in the 500 test weeks
 def box_chart(run, names):
-    """Lateness of each plan in the 500 test weeks."""
     fig = go.Figure()
     for name, color in zip(names, [ORANGE, GREY, GREEN]):
         fig.add_box(x=run["test"][name]["wt_all"], name=name, marker_color=color)
@@ -154,19 +144,20 @@ def box_chart(run, names):
     return fig
 
 
-# ---------- Page ----------
-
+# from here: the page
 st.set_page_config(page_title="Garment Sewing-Line Planner", page_icon="🧵", layout="wide")
 st.markdown(STYLE + BANNER, unsafe_allow_html=True)
 
-if "run" not in st.session_state:                          # first time: use the settings of the report
+# first time: run with the same settings as the report
+if "run" not in st.session_state:
     with st.status("Starting: first run with the report settings...", expanded=True) as status:
         st.session_state.run = solve(1.05, 0.10, status)
     st.rerun()
 
 tab1, tab2, tab3, tab4 = st.tabs(["1 · The problem", "2 · Run the GA", "3 · Choose a plan", "4 · Test the plan"])
 
-with tab2:                                                 # first in the code, because it can change the results
+# tab 2 is first in the code, because its button changes the results
+with tab2:
     st.subheader("What if the factory has more work, or more absent workers?")
     a, b = st.columns(2)
     load = a.slider("Work compared to normal capacity (%)", 80, 130, 105, 5) / 100
@@ -184,6 +175,7 @@ with tab2:                                                 # first in the code, 
     for k, col in enumerate(st.columns(3)):
         col.plotly_chart(line_chart(run["best"][:, k], "Best " + GOALS[k].lower()), key=f"goal{k}")
 
+# tab 1: explain the problem
 with tab1:
     st.subheader("Which line sews which order, in what sequence, with how much overtime?")
     orders, lines = run["orders"], run["lines"]
@@ -210,6 +202,7 @@ with tab1:
         st.caption("Lower RMSE is better, so we use XGBoost.")
         st.dataframe(pd.read_csv("results/tables/ml_comparison.csv").round(4), hide_index=True)
 
+# tab 3: the manager chooses a plan
 with tab3:
     choice = st.radio("Which plan does the manager want?", run["picks"], horizontal=True)
     new, old = run["test"][choice], run["test"][RULE]
@@ -218,6 +211,7 @@ with tab3:
                                        (c[1], GOALS[0], "f1_mean", ",.1f", "inverse"),
                                        (c[2], GOALS[1], "f2_mean", ",.0f", "inverse"),
                                        (c[3], GOALS[2], "f3_mean", ".2f", "inverse")]:
+        # difference from the EDD rule
         diff = new[key] - old[key]
         col.metric(name, format(new[key], form), format(diff, "+" + form) + " vs EDD", delta_color=good)
     st.caption("Average of 500 new weeks. EDD is a simple rule: the order with the earliest due day goes first. "
@@ -238,6 +232,7 @@ with tab3:
     st.caption("Each dot is one plan. To get less lateness, we must pay more. Darker dots have a fairer workload. "
                f"Values are averages of the {run['cfg']['uncertainty']['S_search']} search weeks.")
 
+# tab 4: test the plan on the 500 new weeks
 with tab4:
     st.subheader("Does the plan still work in 500 new random weeks?")
     st.markdown(f"The GA never saw these weeks. Chosen plan: **{choice}** (change it in tab 3).")

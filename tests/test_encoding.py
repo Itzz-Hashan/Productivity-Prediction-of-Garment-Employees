@@ -1,6 +1,4 @@
-"""Tests for the decoder: eligible lines only, valid order sequence, overtime on 0.5 steps."""
-
-"""Tests for the decoder (guide Section 19)."""
+# tests for encoding.py
 import numpy as np
 import pandas as pd
 
@@ -12,17 +10,19 @@ orders = pd.DataFrame({"complexity": rng.choice([1, 2, 3], 40)})
 eligible = eligible_lines(orders, lines)
 
 
+# make 1000 random chromosomes, every plan must follow the rules
 def test_decode_valid_1000_random():
     for _ in range(1000):
         p = decode(rng.random(92), eligible, 2.0, 0.5)
-        # every order goes to a line with enough skill
+        # the line has enough skill
         assert all(lines.skill_level[p.assign[j]] >= orders.complexity[j] for j in range(40))
-        # priority is a valid permutation 0..39
+        # every order has one place in the sequence
         assert sorted(p.priority) == list(range(40))
-        # overtime in [0, 2] on 0.5 steps
+        # overtime is 0, 0.5, 1, 1.5 or 2 hours
         assert set(p.ot_hours) <= {0.0, 0.5, 1.0, 1.5, 2.0}
 
 
+# encode and then decode must give the same plan
 def test_encode_decode_roundtrip():
     for _ in range(100):
         p = decode(rng.random(92), eligible, 2.0, 0.5)

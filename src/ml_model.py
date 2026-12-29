@@ -1,15 +1,4 @@
-"""
-M2: Productivity model (machine learning)
-
-What it does:
-    Train and compare Linear Regression, Random Forest and XGBoost to predict line
-    efficiency (actual_productivity). Keep the best model and the out-of-fold residuals
-    (the prediction errors), which later become the random noise in the scenarios.
-
-Input:  the clean sewing DataFrame from M1
-Output: models/productivity_model.joblib, models/residuals.npy, results/tables/ml_comparison.csv
-"""
-
+# M2: machine learning model that predicts the efficiency of a line
 import numpy as np
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -21,26 +10,24 @@ from sklearn.model_selection import GroupKFold, cross_val_predict
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import RandomizedSearchCV
 from scipy.stats import randint, uniform
-import numpy as np
-from sklearn.model_selection import GroupKFold, cross_val_predict
 import pandas as pd
 
-# The inputs (features) the model can use. We only use things
-# the planner knows or controls BEFORE the day starts.
+# inputs of the model
 FEATURES = [
     "team", "smv", "over_time", "no_of_workers", "incentive",
     "targeted_productivity", "wip", "no_of_style_change",
     "idle_time", "idle_men",
 ]
-TARGET = "actual_productivity"  # the answer the model must guess
+# the value we want to predict
+TARGET = "actual_productivity"
 
 
+# X = inputs, y = answer, groups = date of each row
 def load_training_data(path="data/processed/sewing_clean.csv"):
-    """Load clean data and split it into X (inputs), y (answer), groups (dates)."""
     df = pd.read_csv(path)
     X = df[FEATURES]
     y = df[TARGET]
-    groups = df["date"]  # used later so the same day is not in train and test
+    groups = df["date"]
     return X, y, groups
 
 
@@ -51,24 +38,22 @@ if __name__ == "__main__":
     print("Number of different days:", groups.nunique())
 
 
+# same seed, so we get the same result every time
+SEED = 11
 
 
-
-SEED = 11  # fixed seed, so results are the same every run
-NUMERIC = [f for f in FEATURES if f != "team"]  # all features except team
-
-
+# prepare the data and add the model, all in one pipeline
 def make_pipeline(model_name, features=FEATURES):
-    """Build one pipeline: prepare the data, then the model."""
     numeric = [f for f in features if f != "team"]
     steps = []
+    # team is only a name (1 to 12), so make one yes/no column for each team
     if "team" in features:
-        # team is a label (1-12), so turn it into yes/no columns
         steps.append(("team", OneHotEncoder(handle_unknown="ignore"), ["team"]))
-    # put all numbers on the same scale (helps Linear Regression)
+    # put all the numbers on the same scale
     steps.append(("num", StandardScaler(), numeric))
     prep = ColumnTransformer(steps)
 
+    # choose the model
     if model_name == "linear":
         model = LinearRegression()
     elif model_name == "random_forest":
@@ -80,12 +65,14 @@ def make_pipeline(model_name, features=FEATURES):
         raise ValueError(f"Unknown model: {model_name}")
 
     return Pipeline([("prep", prep), ("model", model)])
+
+
+# compare the 3 models with 5-fold cross-validation
 def compare_models(X, y, groups, names=("linear", "random_forest", "xgboost")):
-    """Test each model with 5-fold cross-validation grouped by date."""
+    # group by date, so the same day is never in both train and test
     cv = GroupKFold(n_splits=5)
     rows = []
     for name in names:
-        # each row is guessed by a model that never saw that day
         pred = cross_val_predict(make_pipeline(name), X, y, cv=cv, groups=groups)
         rows.append({
             "model": name,
@@ -96,12 +83,12 @@ def compare_models(X, y, groups, names=("linear", "random_forest", "xgboost")):
     return pd.DataFrame(rows)
 
 
-
+# remove one feature at a time and see if the error goes up (notebook 02)
 def drop_feature_test(X, y, groups, model_name="xgboost"):
-    """Remove one feature at a time and see how the error changes."""
     cv = GroupKFold(n_splits=5)
     rows = []
-    for removed in [None] + FEATURES:  # None = keep all features
+    # None = keep all the features
+    for removed in [None] + FEATURES:
         feats = [f for f in FEATURES if f != removed]
         pred = cross_val_predict(make_pipeline(model_name, feats),
                                  X[feats], y, cv=cv, groups=groups)
@@ -113,19 +100,21 @@ def drop_feature_test(X, y, groups, model_name="xgboost"):
     return pd.DataFrame(rows).sort_values("RMSE")
 
 
-
-
-
-
+# try 30 random settings for XGBoost and keep the best one (notebook 02)
 def tune_xgboost(X, y, groups, features=FEATURES, n_iter=30):
-    """Try n_iter random settings for XGBoost and keep the best one."""
     param_space = {
-        "model__n_estimators": randint(100, 600),     # number of trees
-        "model__max_depth": randint(2, 7),            # how deep each tree is
-        "model__learning_rate": uniform(0.01, 0.2),   # how big each fix step is
-        "model__subsample": uniform(0.6, 0.4),        # % of rows each tree sees
-        "model__colsample_bytree": uniform(0.6, 0.4), # % of features each tree sees
-        "model__min_child_weight": randint(1, 10),    # stops very small leaves
+        # number of trees
+        "model__n_estimators": randint(100, 600),
+        # how deep one tree can go
+        "model__max_depth": randint(2, 7),
+        # how much each new tree can change the answer
+        "model__learning_rate": uniform(0.01, 0.2),
+        # part of the rows that each tree sees
+        "model__subsample": uniform(0.6, 0.4),
+        # part of the features that each tree sees
+        "model__colsample_bytree": uniform(0.6, 0.4),
+        # stops very small leaves
+        "model__min_child_weight": randint(1, 10),
     }
     search = RandomizedSearchCV(
         make_pipeline("xgboost", features), param_space,
@@ -139,12 +128,10 @@ def tune_xgboost(X, y, groups, features=FEATURES, n_iter=30):
     return search
 
 
-
-
-
+# residual = real value - predicted value
 def get_residuals(model, X, y, groups, n_splits=5):
-    """Out-of-fold residuals: real - predicted."""
     cv = GroupKFold(n_splits=n_splits)
+    # each row is predicted by a model that did not see that day
     y_pred = cross_val_predict(model, X, y, groups=groups, cv=cv)
     residuals = np.asarray(y) - y_pred
     return residuals, y_pred

@@ -1,4 +1,4 @@
-# All settings and random seeds for the project live here (guide Section 17).
+# The main settings and random seeds of the project are here.
 # Change a value here, not in the code, so every run can be repeated exactly.
 
 seed_master: 42
@@ -42,13 +42,6 @@ uncertainty:                       # Monte Carlo scenarios (M5)
   seed_search: 101
   seed_test: 202
 
-ml:
-  models: [linear, random_forest, xgboost]
-  cv_folds: 5
-  group_by_date: true              # GroupKFold by date, so a day does not leak between folds
-  search_iters: 30
-  seed: 11
-
 ga:                                # NSGA-II settings (M8)
   pop_size: 100
   n_gen: 200
@@ -57,6 +50,3 @@ ga:                                # NSGA-II settings (M8)
   mutation_eta: 10
   n_obj: 3
   seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-
-experiments:
-  run: [E1, E2, E3, E4, E5, E6]

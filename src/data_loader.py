@@ -1,24 +1,14 @@
-"""
-M1: Data loader & cleaner
-
-What it does:
-    Load the UCI garment CSV, fix spelling in 'department', keep only the sewing rows,
-    check missing values and the overtime unit, and save a clean table.
-
-Input:  data/raw/garments_worker_productivity.csv (or download with ucimlrepo)
-Output: data/processed/sewing_clean.csv (a clean pandas DataFrame)
-
-Run it:  python -m src.data_loader
-"""
+# M1: load the raw data and clean it
 from pathlib import Path
 import pandas as pd
 import yaml
 
-UCI_DATASET_ID = 597  # the dataset number on the UCI website
+# number of the dataset on the UCI website
+UCI_DATASET_ID = 597
 
 
+# use the CSV file if we have it, if not download it from UCI
 def load_raw(raw_path: str) -> pd.DataFrame:
-    """Load the data. Use the local file if it exists, else download it."""
     path = Path(raw_path)
 
     if path.exists():
@@ -28,33 +18,35 @@ def load_raw(raw_path: str) -> pd.DataFrame:
     print("Downloading from UCI...")
     from ucimlrepo import fetch_ucirepo
     ds = fetch_ucirepo(id=UCI_DATASET_ID)
-    # UCI gives inputs and answer separately, so we join them side by side
+    # UCI gives the inputs and the answer in 2 tables, so join them
     df = pd.concat([ds.data.features, ds.data.targets], axis=1)
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(path, index=False)  # save a copy for next time
+    df.to_csv(path, index=False)
     return df
 
 
+# clean the data and keep only the sewing rows
 def clean(df: pd.DataFrame, save_path: str, target_clip=(0.0, 1.2)) -> pd.DataFrame:
-    """Clean the raw data (guide Section 6.3), save it, and return the sewing rows."""
-    df = df.copy()  # work on a copy, so the raw table does not change
+    # work on a copy, so the raw data does not change
+    df = df.copy()
 
-    # Step 1: make all text columns tidy (no extra spaces, all lowercase)
     print("Departments in the raw data:", df["department"].unique().tolist())
+    # make the text columns tidy: no extra spaces, small letters
     for col in df.columns:
         if not pd.api.types.is_numeric_dtype(df[col]):
             df[col] = df[col].str.strip().str.lower()
-    df["department"] = df["department"].replace({"sweing": "sewing"})  # spelling mistake in the data
+    # "sweing" is a spelling mistake in the dataset
+    df["department"] = df["department"].replace({"sweing": "sewing"})
     print("Departments after the fix:  ", df["department"].unique().tolist())
 
-    # Step 2: keep only sewing rows, because our project plans sewing lines
+    # we plan sewing lines, so we do not need the finishing rows
     rows_before = len(df)
     df = df[df["department"] == "sewing"].reset_index(drop=True)
     print(f"Sewing rows kept: {len(df)} of {rows_before}")
 
-    # Step 3: check missing values. Fill wip with the median of the same team, if needed
     print("Missing values in all columns:", df.isna().sum().sum())
+    # fill missing wip with the median of the same team
     missing_wip = df["wip"].isna().sum()
     print("Missing wip values:", missing_wip)
     if missing_wip > 0:
@@ -62,19 +54,19 @@ def clean(df: pd.DataFrame, save_path: str, target_clip=(0.0, 1.2)) -> pd.DataFr
         df["wip"] = df["wip"].fillna(team_median)
         print("Missing wip values after filling:", df["wip"].isna().sum())
 
-    # Step 4: limit the target. Count first, because clipping can change the values
+    # keep productivity between 0 and 1.2
     low, high = target_clip
     target = df["actual_productivity"]
     print("Productivity values above 1.0:", (target > 1.0).sum())
     print(f"Productivity values outside [{low}, {high}]:", ((target < low) | (target > high)).sum())
     df["actual_productivity"] = target.clip(low, high)
 
-    # Step 5: check duplicates (we only report them) and print the statistics
+    # only check the duplicates, we do not delete them
     print("Duplicate rows:", df.duplicated().sum())
     print("Same team on the same date twice:", df.duplicated(subset=["date", "team"]).sum())
     print(df.describe().round(3).to_string())
 
-    # Step 6: save the clean table
+    # save the clean table
     path = Path(save_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(path, index=False)
@@ -82,14 +74,14 @@ def clean(df: pd.DataFrame, save_path: str, target_clip=(0.0, 1.2)) -> pd.DataFr
     return df
 
 
+# check that over_time is the total minutes of the whole team
 def check_overtime_unit(df: pd.DataFrame) -> pd.Series:
-    """Check that over_time is the total minutes of the whole team (guide Section 6.4)."""
     ot_per_worker = df["over_time"] / df["no_of_workers"]
     print("Overtime minutes per worker:")
     print(ot_per_worker.describe().round(1).to_string())
     print("Most common values:", ot_per_worker.round(0).value_counts().head(3).to_dict())
 
-    # If the unit is right, almost every row is between 0 and 240 minutes (0 to 4 hours)
+    # a normal worker does 0 to 4 hours of overtime, so 0 to 240 minutes
     normal = ot_per_worker.between(0, 240)
     print(f"Rows between 0 and 240 minutes: {normal.sum()} of {len(df)} ({normal.mean():.1%})")
     if not normal.all():
@@ -97,7 +89,7 @@ def check_overtime_unit(df: pd.DataFrame) -> pd.Series:
         unusual = df.loc[~normal, ["date", "team", "over_time", "no_of_workers"]]
         print(unusual.assign(ot_per_worker=ot_per_worker[~normal]).to_string(index=False))
 
-    # A few strange rows are OK. Many strange rows mean our idea about the unit is wrong
+    # if many rows are strange, our idea about the unit is wrong
     if normal.mean() < 0.95:
         raise ValueError("over_time does not look like total team minutes. Stop and check the data.")
     return ot_per_worker
