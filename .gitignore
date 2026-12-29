@@ -16,3 +16,7 @@ Thumbs.db
 # Big run outputs (they can be made again with: python -m src.main)
 results/runs/*
 !results/runs/.gitkeep
+
+# Not part of the submission
+IMPLEMENTATION_GUIDE.md
+reports/figures/mc_two_plans.png
